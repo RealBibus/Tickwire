@@ -476,6 +476,24 @@ public final class SelfTest {
         short[] concealed = buffer.poll(t + 120_000_000L);
         check("gap is concealed", next != null && concealed != null && buffer.concealed() >= 1);
 
+        // The mixer asks for exactly one block per frame, so a playing stream must never
+        // come back empty: holes are what make voice sound choppy.
+        VoiceConfig streamCfg = new VoiceConfig().withJitter(1, 6, true);
+        VoiceJitterBuffer stream = new VoiceJitterBuffer(streamCfg);
+        short[] tone = new short[320];
+        for (int i = 0; i < tone.length; i++) tone[i] = 8000;
+        long s = 5_000_000_000L;
+        stream.push(1, tone, s);
+        check("stream plays once primed", stream.poll(s + 20_000_000L) != null);
+        short[] tail1 = stream.poll(s + 40_000_000L);
+        short[] tail2 = stream.poll(s + 60_000_000L);
+        short[] tail3 = stream.poll(s + 80_000_000L);
+        check("empty queue still returns audio", tail1 != null && tail2 != null && tail3 != null);
+        check("concealment fades out", energy(tail2) < energy(tail1),
+                energy(tail1) + " -> " + energy(tail2));
+        check("underruns deepen the target", stream.targetFrames() > streamCfg.jitterTargetFrames(),
+                "target " + stream.targetFrames());
+
         VoiceGuard guard = new VoiceGuard(cfg);
         check("voice guard accepts first frame", guard.accept(1, pcm, t));
         check("voice guard rejects duplicate", !guard.accept(1, pcm, t + 20_000_000L));
@@ -492,6 +510,13 @@ public final class SelfTest {
         }
         check("voice guard enforces packet rate", accepted == 4, "accepted " + accepted);
         check("voice stats expose rejects", guard.rejected() > 0 && burst.rejectedRate() > 0);
+    }
+
+    private static long energy(short[] pcm) {
+        if (pcm == null) return 0;
+        long sum = 0;
+        for (short v : pcm) sum += Math.abs(v);
+        return sum;
     }
 
     private static void testRenderContinuous() {

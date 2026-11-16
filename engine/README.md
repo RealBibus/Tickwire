@@ -17,7 +17,7 @@ engine/src/main/java/netcore/
   predict/   Predictor, SimModel, InputCommand, Correction, PredictionConfig
   voice/     VoiceMode, VoiceConfig, VoiceEngine, VoicePacket, VoiceJitterBuffer,
              VoiceGuard, WebRtcSupport, WebRtcVoiceAdapter
-  snakenet/   GameServer, Room, StandaloneServer
+  
 ```
 
 Java 25 or newer. Build it with `build.bat`, which produces `NetCore.jar`. A game only needs
@@ -274,6 +274,12 @@ looks an existing declaration up and `hash()` returns a stable 32-bit FNV-1a id.
 `Msg` is one message. `Msg.of(MsgType)` or `Msg.of(Rpc)` creates it; `Msg.parse(line)` accepts only
 declared types and returns `null` for anything else.
 
+A dedicated server receives its first packet before it has any reason to touch the game's message
+constants. Java initialises a class on first use, so without an explicit call the message table is
+still empty when the first packet arrives and every message is silently dropped. Give the protocol
+class an empty `init()` method and call it once at start-up; the examples do this in their
+`GameServer` constructor.
+
 ```java
 Msg m = Msg.of(declared).put("tick", 42).putStr("label", "hello");
 String line = m.encode();
@@ -446,10 +452,20 @@ cover the same fields. Immutable tuners: `withMode`, `withJitter`, `withVoiceAct
 `sequence(data, offset)`.
 
 `VoiceJitterBuffer` is per remote player. `push(seq, pcm, nowNanos)` returns false for duplicates,
-late frames and oversized frames. `poll(nowNanos)` returns the next frame, silence for a gap, or
-null while it waits for the target depth. Statistics: `received()`, `played()`, `dropped()`,
-`late()`, `duplicates()`, `reordered()`, `concealed()`, `underruns()`, `queued()` and
-`targetFrames()`.
+late frames and oversized frames. `poll(nowNanos)` is called once per frame by the mixer and
+returns one block: the next frame in order, or a concealed block (the last frame repeated with a
+fade) when a packet is missing. It returns `null` only while the stream is pre-filling to the
+target depth or after it has been idle for 300 ms, so a playing stream never leaves a hole in the
+speaker line. While the queue sits at `targetFrames + 2`, the newest arrivals are dropped rather
+than the oldest ones: the audio already queued then plays back-to-back instead of jumping.
+Statistics: `received()`, `played()`, `dropped()`, `late()`, `duplicates()`, `reordered()`,
+`concealed()`, `underruns()`, `queued()` and `targetFrames()`.
+
+With `withJitter(target, max, true)` the target depth adapts: three underruns in a row re-buffer
+the stream at `target + 1` (capped by `max`), and a stable stream shrinks back by one frame every
+5 s until it reaches the configured target. `VoiceEngine` writes a block to the speaker line on
+every tick, silence included, and restarts its playout clock if the mixer itself stalls for more
+than four frames; a line that is not fed drains and clicks when audio resumes.
 
 `VoiceGuard` protects the server from voice abuse. `accept(sequence, pcm, nowNanos)` enforces a
 maximum packet size, strictly increasing sequence numbers, minimum spacing between frames, and
@@ -537,9 +553,9 @@ java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeServer --port=45800
 java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessServer --port=45801
 ```
 
-The UI launchers are thin wrappers around these: `run-snake.bat` / `server-snake.bat` and
-`run-chess.bat` / `server-chess.bat`, plus the example folders `examples/snake/` and
-`examples/chess/`.
+The UI launchers are thin wrappers around these: `examples/snake/play.bat` / `examples/snake/server.bat` and
+`examples/chess/play.bat` / `examples/chess/server.bat`. The repository root keeps only the shared
+scripts: `build.bat`, `run.bat` and `allow-firewall.bat`.
 
 ```bat
 build.bat

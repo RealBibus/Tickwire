@@ -53,6 +53,7 @@ public final class GameServer {
     private int nextRoomId = 1;
 
     public GameServer(int port, String name, GameConfig cfg) {
+        Net.init();
         this.name = name == null || name.isBlank() ? "Game" : name;
         this.defaultConfig = cfg == null ? new GameConfig() : cfg.copy();
         this.netcode = new NetworkServer((connection, payload, reliable) -> {

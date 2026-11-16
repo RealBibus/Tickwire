@@ -42,7 +42,7 @@ public final class ConnectScreen extends Screen {
         bConnect = add(new NeonButton("CONNECT", NeonButton.Style.PRIMARY, 676, 548, 470, 56, this::doConnect));
 
         addHotspot(676, 466, 470, 54, () -> {
-            app.toast("Start server-snake.bat on the host machine");
+            app.toast("Start examples\\snake\\server.bat on the host machine");
         });
     }
 
@@ -118,7 +118,7 @@ public final class ConnectScreen extends Screen {
 
         g.setColor(Theme.LINE);
         g.draw(new Line2D.Double(60, 394, 60 + 420, 394));
-        paintStep(g, 60, 430, "01", "START THE SERVER", "server-snake.bat", false);
+        paintStep(g, 60, 430, "01", "START THE SERVER", "examples\\snake\\server.bat", false);
         paintStep(g, 60, 492, "02", "CONNECT HERE", "the address is printed by the server", true);
         paintStep(g, 60, 554, "03", "CREATE OR JOIN", "a lobby opens after connection", false);
 
@@ -139,7 +139,7 @@ public final class ConnectScreen extends Screen {
         Brush.text(g, "PORT", 1026, 392, Theme.semibold(10), Theme.MUTED);
 
         Brush.text(g, "No server is created on this machine.", 676, 480, Theme.font(13), Theme.MUTED);
-        Brush.text(g, "Use server-snake.bat on the host.",
+        Brush.text(g, "Use examples\\snake\\server.bat on the host.",
                 676, 502, Theme.font(13), Theme.DIM);
 
         g.setColor(Theme.alpha(accent, 60));

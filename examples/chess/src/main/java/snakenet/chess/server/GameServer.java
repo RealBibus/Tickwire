@@ -2,6 +2,8 @@ package snakenet.chess.server;
 
 import netcore.net.Connection;
 import netcore.net.LanDiscovery;
+import netcore.net.MatchMaker;
+import netcore.net.NetInfo;
 import netcore.net.NetServer;
 import netcore.netcode.Msg;
 import netcore.netcode.NetworkServer;
@@ -51,10 +53,24 @@ public final class GameServer {
     private volatile String lastError;
     private int nextSessionId = 1;
     private int nextRoomId = 1;
+    private final netcore.net.MatchMaker matchMaker = new netcore.net.MatchMaker().withCapacity(8);
+    private final Map<String, Session> byName = new ConcurrentHashMap<>();
+    private final Map<String, Connection> matchQueue = new ConcurrentHashMap<>();
+    private netcore.net.MatchMaker.Match lastMatch;
+    private final netcore.net.MatchMaker.Listener matchListener = new netcore.net.MatchMaker.Listener() {
+        @Override
+        public void onMatch(netcore.net.MatchMaker.Match m) {
+            lastMatch = m;
+        }
+    };
+    private final String hostAddress;
 
     public GameServer(int port, String name, GameConfig cfg) {
+        Net.init();
         this.name = name == null || name.isBlank() ? "Game" : name;
         this.defaultConfig = cfg == null ? new GameConfig() : cfg.copy();
+        this.hostAddress = netcore.net.NetInfo.primaryIp();
+        this.matchMaker.addListener(matchListener);
         this.netcode = new NetworkServer((connection, payload, reliable) -> {
             if (connection != null && connection.isOpen()) connection.send(payload, reliable);
         });
@@ -130,6 +146,71 @@ public final class GameServer {
 
     // ------------------------------------------------------------------ hub
 
+    private void queueForMatch(Session session) {
+        if (session.room != null) {
+            send(session.connection, Net.ERR.newMsg().putStr("msg", "Leave the lobby before searching"));
+            return;
+        }
+        String name = session.name;
+        if (name == null || name.isBlank()) {
+            send(session.connection, Net.ERR.newMsg().putStr("msg", "Name is required to search"));
+            return;
+        }
+        if (matchQueue.containsKey(name)) return;
+        if (byName.get(name) != session) {
+            send(session.connection, Net.ERR.newMsg().putStr("msg", "This name is already used on the server"));
+            return;
+        }
+        String host = hostAddress == null || hostAddress.isBlank() ? "127.0.0.1" : hostAddress;
+        try {
+            matchMaker.join(name, host, net.port());
+        } catch (IllegalStateException e) {
+            send(session.connection, Net.ERR.newMsg().putStr("msg", "Matchmaking is full, try again in a moment"));
+            return;
+        }
+        matchQueue.put(name, session.connection);
+        pollMatchmaking();
+    }
+
+    private void leaveMatch(Session session) {
+        matchMaker.leave(session.name);
+        matchQueue.remove(session.name);
+    }
+
+    private void pollMatchmaking() {
+        while (matchMaker.pollAndNotify() == 1) {
+            netcore.net.MatchMaker.Match m = lastMatch;
+            lastMatch = null;
+            if (m != null) startMatch(m);
+        }
+    }
+
+    private synchronized void startMatch(netcore.net.MatchMaker.Match m) {
+        Session first = byName.get(m.firstName);
+        Session second = byName.get(m.secondName);
+        if (first == null || second == null) return;
+        GameConfig cfg = defaultConfig.copy();
+        cfg.maxPlayers = 2;
+        cfg.serverName = (m.firstName == null ? "Player" : m.firstName) + "'s lobby";
+        Room room = new Room(this, nextRoomId++, cfg.serverName, Net.KIND_CHESS, cfg);
+        rooms.put(room.id(), room);
+        room.start();
+        matchQueue.remove(m.firstName);
+        matchQueue.remove(m.secondName);
+        send(first.connection, Net.MATCH_FOUND.newMsg()
+                .put("id", room.id())
+                .putStr("name", room.name())
+                .putStr("opponent", second.name));
+        send(second.connection, Net.MATCH_FOUND.newMsg()
+                .put("id", room.id())
+                .putStr("name", room.name())
+                .putStr("opponent", first.name));
+        attach(first, room, true);
+        attach(second, room, false);
+        System.out.println("[room] lobby " + room.id() + " '" + cfg.serverName + "' created by match of "
+                + m.firstName + " and " + m.secondName + " kind=chess");
+    }
+
     private void handle(Connection connection, List<Msg> frame) {
         Session session = byConnection.get(connection);
         for (Msg m : frame) {
@@ -149,10 +230,16 @@ public final class GameServer {
                 joinRoom(session, m.num("id", -1));
             } else if (m.is(Net.LOBBY_LEAVE)) {
                 leaveRoom(session);
+            } else if (m.is(Net.MATCH_QUEUE)) {
+                queueForMatch(session);
+            } else if (m.is(Net.MATCH_LEAVE)) {
+                leaveMatch(session);
             } else if (session.room != null) {
                 session.room.onMessage(connection, m);
             }
         }
+
+        pollMatchmaking();
     }
 
     private Session hello(Connection connection, Session current, Msg m) {
@@ -189,6 +276,7 @@ public final class GameServer {
         session.connection = connection;
         byConnection.put(connection, session);
         if (!session.token.isEmpty()) byToken.put(session.token, session);
+        byName.put(session.name, session);
         sendHub(session);
         System.out.println("[room] session " + session.id + " '" + session.name + "' joined the hub");
         return session;
@@ -221,6 +309,7 @@ public final class GameServer {
             send(session.connection, Net.ERR.newMsg().putStr("msg", "Leave the current lobby first"));
             return;
         }
+        leaveMatch(session);
         int kind = Net.KIND_CHESS;
         String roomName = GameConfig.sanitizeName(m.str("name"));
         if (roomName.isBlank() || "Player".equals(roomName)) roomName = session.name + "'s lobby";
@@ -232,7 +321,7 @@ public final class GameServer {
         room.start();
         attach(session, room, true);
         System.out.println("[room] lobby " + room.id() + " '" + roomName + "' created by " + session.name
-                + " kind=chess"));
+                + " kind=chess");
     }
 
     private synchronized void joinRoom(Session session, int roomId) {
@@ -240,6 +329,7 @@ public final class GameServer {
             send(session.connection, Net.ERR.newMsg().putStr("msg", "Leave the current lobby first"));
             return;
         }
+        leaveMatch(session);
         Room room = rooms.get(roomId);
         if (room == null || room.closed()) {
             send(session.connection, Net.ERR.newMsg().putStr("msg", "Lobby not found"));
@@ -286,7 +376,10 @@ public final class GameServer {
             room.onDisconnect(session, connection);
         } else {
             byToken.remove(session.token, session);
+            matchMaker.leave(session.name);
+            matchQueue.remove(session.name);
         }
+        if (byName.get(session.name) == session) byName.remove(session.name);
         System.out.println("[room] client disconnected: id=" + connection.id() + " (" + reason + ")");
     }
 

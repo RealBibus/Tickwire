@@ -60,7 +60,10 @@ public final class GameClient implements NetClient.Listener {
             int payloadBytes = payload.length - 5;
             if (payloadBytes < 2 || (payloadBytes & 1) != 0) return;
             short[] pcm = VoicePacket.readPcm(payload, 5, payloadBytes);
-            SwingUtilities.invokeLater(() -> listener.onVoice(playerId, sequence, pcm));
+            // Voice goes straight to the jitter buffer on this (network) thread. Handing every
+            // 20 ms frame to the Swing EDT delayed them under load and delivered them in
+            // bursts, which is exactly what makes speech sound choppy.
+            listener.onVoice(playerId, sequence, pcm);
             return;
         }
         List<Msg> frame = Wire.decode(payload);

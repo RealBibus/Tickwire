@@ -1,3 +1,4 @@
 @echo off
 chcp 65001 >nul
-call "%~dp0..\..\run-chess.bat"
+cd /d "%~dp0..\..\"
+call "%~dp0..\..\run.bat" --game=chess

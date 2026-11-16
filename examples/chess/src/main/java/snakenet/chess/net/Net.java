@@ -20,6 +20,13 @@ public final class Net {
     public static final Rpc<Msg> LOBBY_JOIN = Rpc.server("chess/lobby/join", Codecs.MSG);
     public static final Rpc<Msg> LOBBY_LEAVE = Rpc.server("chess/lobby/leave", Codecs.MSG);
 
+    // ---- matchmaking (client <-> server) ----
+    public static final Rpc<Msg> MATCH_QUEUE = Rpc.server("chess/match/queue", Codecs.MSG);
+    public static final Rpc<Msg> MATCH_LEAVE = Rpc.server("chess/match/leave", Codecs.MSG);
+
+    // ---- matchmaking (server -> client) ----
+    public static final Rpc<Msg> MATCH_FOUND = Rpc.target("chess/match/found", Codecs.MSG);
+
     // ---- lobby / match (server receives) ----
     public static final Rpc<Msg> READY = Rpc.server("chess/ready", Codecs.MSG);
     public static final Rpc<Msg> CHAT = Rpc.server("chess/chat", Codecs.MSG);
@@ -57,5 +64,13 @@ public final class Net {
     public static final int KIND_CHESS = 1;
 
     private Net() {
+    }
+
+    /**
+     * Forces this class to be initialised so every message name is declared in this process.
+     * A dedicated server must call it at start-up: until the protocol class is touched, the
+     * engine has no table entry for the game's messages and cannot decode them.
+     */
+    public static void init() {
     }
 }

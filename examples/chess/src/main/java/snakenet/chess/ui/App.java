@@ -50,6 +50,7 @@ public final class App {
     private boolean inLobby;
     private int roomPhase = Net.PHASE_LOBBY;
     private final List<RoomInfo> hubRooms = new ArrayList<>();
+    private boolean matchmaking;
 
     private final String sessionToken = java.util.UUID.randomUUID().toString();
 
@@ -203,6 +204,11 @@ public final class App {
         return hubRooms;
     }
 
+    /** True while this client sits in the server-side matchmaking queue. */
+    public boolean matchmaking() {
+        return matchmaking;
+    }
+
     public void setNameAndColor(String name, int color) {
         myName = GameConfig.sanitizeName(name);
         myColor = Math.floorMod(color, 10);
@@ -291,6 +297,7 @@ public final class App {
             toastError("Not connected to a server");
             return;
         }
+        if (matchmaking) cancelMatch();
         GameConfig c = cfg == null ? new GameConfig() : cfg.copy();
         c.maxPlayers = 2;
         if (c.serverName == null || c.serverName.isBlank()) c.serverName = myName + "'s chess";
@@ -313,6 +320,27 @@ public final class App {
 
     public void refreshHub() {
         send(Net.LOBBY_LIST.newMsg());
+    }
+
+    /** Puts this client into the chess matchmaking queue. */
+    public void findMatch() {
+        if (client == null) {
+            toastError("Not connected to a server");
+            return;
+        }
+        if (inLobby || roomId >= 0) {
+            toastError("Leave the lobby before searching for a match");
+            return;
+        }
+        matchmaking = true;
+        toast("Searching for a chess match…");
+        send(Net.MATCH_QUEUE.newMsg());
+    }
+
+    /** Takes this client out of the chess matchmaking queue. */
+    public void cancelMatch() {
+        matchmaking = false;
+        send(Net.MATCH_LEAVE.newMsg());
     }
 
     private void applyVoice(GameConfig cfg) {
@@ -369,6 +397,7 @@ public final class App {
         roomId = -1;
         roomName = "";
         inLobby = false;
+        matchmaking = false;
         roomPhase = Net.PHASE_LOBBY;
         hubSid = -1;
         serverName = "";
@@ -400,6 +429,7 @@ public final class App {
                 roomId = m.num("id", -1);
                 roomName = m.str("name");
                 inLobby = true;
+                matchmaking = false;
                 roomPhase = Net.PHASE_LOBBY;
                 log("joined lobby " + roomName + " (#" + roomId + ")");
             } else if (m.is(Net.LEFT)) {
@@ -420,6 +450,14 @@ public final class App {
                 myChessColor = m.num("cc", myChessColor);
                 applyVoice(GameConfig.read(m, netDefaults));
                 log("connected, pid=" + myId + (roomHost ? " (host)" : " (client)"));
+            } else if (m.is(Net.MATCH_FOUND)) {
+                boolean wasSearching = matchmaking;
+                matchmaking = false;
+                String opponent = m.str("opponent");
+                log("match found" + (opponent.isBlank() ? "" : " with " + opponent));
+                if (wasSearching) {
+                    toast(opponent.isBlank() ? "Match found" : "Match found: " + opponent);
+                }
             } else if (m.is(Net.STARTED)) {
                 start = true;
                 startMsg = m;

@@ -1,11 +1,30 @@
 package snakenet.chess;
 
+import netcore.net.Connection;
+import netcore.net.LanDiscovery;
+import netcore.net.NetClient;
+import netcore.net.NetCodec;
+import netcore.net.NetConfig;
+import netcore.net.NetInfo;
+import netcore.net.NetServer;
 import netcore.netcode.Msg;
 import netcore.netcode.MsgType;
 import netcore.netcode.Rpc;
 import netcore.time.TickConfig;
+import netcore.sync.ClockSync;
+import netcore.predict.Correction;
+import netcore.predict.InputCommand;
+import netcore.predict.PredictionConfig;
+import netcore.predict.Predictor;
+import netcore.predict.SimModel;
+import netcore.time.TickClock;
+import netcore.voice.VoiceConfig;
+import netcore.voice.VoiceGuard;
+import netcore.voice.VoiceJitterBuffer;
+import netcore.voice.VoiceMode;
 import snakenet.chess.client.GameClient;
 import snakenet.chess.client.RoomView;
+import snakenet.chess.Chess;
 import snakenet.chess.core.GameConfig;
 import snakenet.chess.net.Net;
 import snakenet.chess.server.GameServer;
@@ -14,10 +33,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Self-test for the standalone chess example: the rules, the config, and a real
- * client/server chess round on a dedicated server.
+ * Self-test for the standalone chess example: the rules, the config, reconnect behaviour and a
+ * real client/server chess round on a dedicated server.
  */
 public final class SelfTest {
 
@@ -33,6 +53,7 @@ public final class SelfTest {
         testConfig();
         testChess();
         testChessServer();
+        testReconnect();
         System.out.println();
         System.out.println("TOTAL: passed=" + passed + ", failed=" + failed);
         System.exit(failed == 0 ? 0 : 1);
@@ -80,6 +101,12 @@ public final class SelfTest {
         check("message encodes", wire.length > 0);
         List<Msg> back = netcore.netcode.Wire.decode(wire);
         check("message round-trips", back.size() == 1 && back.get(0).num("a", -1) == 7);
+
+        // A dedicated server decodes packets before it touches any message constant, so its
+        // protocol class must be initialised explicitly at start-up.
+        Net.init();
+        check("protocol names are declared after init",
+                MsgType.find("chess/hello") != null && MsgType.find("chess/lobby/create") != null);
     }
 
     private static void testConfig() {
@@ -170,6 +197,108 @@ public final class SelfTest {
 
         host.client.close();
         server.stop();
+    }
+
+    private static void testReconnect() throws Exception {
+        System.out.println("[engine: auto-reconnect]");
+        AtomicBoolean lost = new AtomicBoolean();
+        AtomicBoolean restored = new AtomicBoolean();
+        AtomicBoolean closed = new AtomicBoolean();
+        NetConfig cfg = NetConfig.udp(false).withReconnect(true, 8000)
+                .withSilentLoss(400).withDeadAfter(2000);
+        int port = NetInfo.freePortFrom(47500);
+
+        NetServer.Listener listener = new NetServer.Listener() {
+            @Override
+            public void onConnect(Connection connection) {
+            }
+
+            @Override
+            public void onMessage(Connection connection, byte[] payload) {
+            }
+
+            @Override
+            public void onDisconnect(Connection connection, String reason) {
+            }
+        };
+
+        NetServer server = new NetServer(port, NetConfig.udp(false), listener);
+        server.start();
+        NetClient client = NetClient.connect("127.0.0.1", port, cfg, new NetClient.Listener() {
+            @Override
+            public void onMessage(byte[] payload) {
+            }
+
+            @Override
+            public void onClosed(String reason) {
+                closed.set(true);
+            }
+
+            @Override
+            public void onLinkLost(String reason, long retryForMs) {
+                lost.set(true);
+            }
+
+            @Override
+            public void onLinkRestored() {
+                restored.set(true);
+            }
+        });
+        check("auto-reconnect client is online", client.isOpen());
+        server.stop();
+        check("link loss detected", waitFor(lost::get, 4000));
+
+        NetServer restarted = null;
+        long deadline = System.currentTimeMillis() + 4000;
+        while (restarted == null && System.currentTimeMillis() < deadline) {
+            try {
+                NetServer next = new NetServer(port, NetConfig.udp(false), listener);
+                next.start();
+                restarted = next;
+            } catch (Exception e) {
+                Thread.sleep(100);
+            }
+        }
+        check("server restarted on the same port", restarted != null);
+        check("link restored", waitFor(restored::get, 5000));
+        check("session stayed open", client.isOpen() && !closed.get());
+
+        client.close();
+        if (restarted != null) restarted.stop();
+
+        System.out.println("[session: reconnect resume]");
+        GameConfig resumeCfg = new GameConfig();
+        resumeCfg.tickRate = 32;
+        resumeCfg.chessSide = 1;
+        resumeCfg.chessBotDepth = 1;
+        resumeCfg.voice = false;
+
+        GameServer resumeServer = new GameServer(0, "Chess resume", resumeCfg);
+        resumeServer.start();
+        int resumePort = resumeServer.port();
+        check("resume server listens on a port", resumePort > 0);
+
+        Collect first = new Collect();
+        first.client = GameClient.connect("127.0.0.1", resumePort, first);
+        first.client.send(Msg.of(Net.HELLO).putStr("name", "Alice").put("color", 0)
+                .putStr("token", "chess-resume-token"));
+        check("first client reached the hub", waitFor(() -> first.last(Net.HUB) != null, 4000));
+        first.client.send(resumeCfg.write(Net.LOBBY_CREATE.newMsg())
+                .put("kind", Net.KIND_CHESS).putStr("name", "Resume lobby"));
+        check("first client created a lobby", waitFor(() -> first.last(Net.WELCOME) != null, 4000));
+
+        Collect second = new Collect();
+        second.client = GameClient.connect("127.0.0.1", resumePort, second);
+        second.client.send(Msg.of(Net.HELLO).putStr("name", "Alice").put("color", 0)
+                .putStr("token", "chess-resume-token"));
+        check("second client resumed the session", waitFor(() -> second.last(Net.WELCOME) != null, 4000),
+                "welcome=" + (second.last(Net.WELCOME) == null ? "none" : "ok"));
+        check("lobby survives the resume", resumeServer.rooms().size() == 1);
+
+        first.client.close();
+        second.client.close();
+        check("leaving closes the lobby", waitFor(() -> resumeServer.rooms().isEmpty(), 5000));
+        resumeServer.stop();
     }
 
     private static final class Collect implements GameClient.Listener {

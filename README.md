@@ -36,39 +36,41 @@ ChessNET.jar   chess client + chess dedicated server
 
 ## Play
 
-Each game has its own folder, own launcher, own JAR and own dedicated server.
+Each game has its own JAR and its own dedicated server; the launchers are in the example folders.
 
 | What | Launcher | Dedicated server |
 |---|---|---|
 | Snake | `examples\snake\play.bat` | `examples\snake\server.bat` |
 | Chess | `examples\chess\play.bat` | `examples\chess\server.bat` |
 
-The same entry points are available in the repository root:
+The launchers that stay in the repository root are the shared ones:
 
 ```bat
-run-snake.bat        snake connection screen
-server-snake.bat     snake dedicated server, port 45800
-run-chess.bat        chess connection screen
-server-chess.bat     chess dedicated server, port 45801
-run.bat              launches snake unless --game=chess is passed
+build.bat            compiles the engine and both games
+run.bat              starts a game window; snake by default, chess with --game=chess
+allow-firewall.bat   opens the LAN ports (run it once, as administrator)
 ```
+
+`run.bat` takes the usual client flags as well, for example
+`run.bat --game=chess --host=192.168.0.5 --port=45801`.
 
 ### Connect and play
 
 Clients never start a server. A server is a separate program; clients only connect to one.
 
-1. On the host machine, start `server-snake.bat` or `server-chess.bat`. The console prints the
+1. On the host machine, start `examples\snake\server.bat` or `examples\chess\server.bat`. The console prints the
    address and port.
-2. Every player starts `run-snake.bat` or `run-chess.bat`.
+2. Every player starts `examples\snake\play.bat` or `examples\chess\play.bat`.
 3. On the connection screen, enter the server address and port, then press **CONNECT**.
    Addresses may be entered as `192.168.0.5:45800`.
-4. The hub opens. **CREATE LOBBY** opens a new match, or pick a lobby that is already listed.
+4. The hub opens. **CREATE LOBBY** opens a new match, pick a lobby that is already listed, or
+   press **FIND MATCH** (chess) to let the server pair you with the next player who searches.
 5. The lobby host presses **START GAME** (snake) or **START MATCH** (chess). With a single player,
    the empty seats are filled by bots.
 
 ### Dedicated server
 
-Run `server-snake.bat` or `server-chess.bat` on a machine that should only host. The console prints
+Run `examples\snake\server.bat` or `examples\chess\server.bat` on a machine that should only host. The console prints
 the address. Players connect to it with the connection screen, then create or join a lobby. A
 dedicated server has no local player and never starts a match by itself.
 
@@ -187,7 +189,7 @@ java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.NetBench
 java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
 ```
 
-The snake self-test runs 216 checks across ticks, transport, compression, prediction, voice,
+The snake self-test runs 220 checks across ticks, transport, compression, prediction, voice,
 declared messages, SyncVars, multi-lobby isolation and full networked rounds with bots and
 reconnects. The chess self-test runs 38 checks over the rules, configuration and a real
 client/server chess round with a bot. `ChaosProxy` adds latency and loss so prediction and voice

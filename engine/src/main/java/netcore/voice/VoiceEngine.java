@@ -89,7 +89,9 @@ public final class VoiceEngine {
         try {
             DataLine.Info info = new DataLine.Info(SourceDataLine.class, format);
             speaker = (SourceDataLine) AudioSystem.getLine(info);
-            speaker.open(format, config.frameSamples() * 8);
+            // A short device buffer turns any scheduling hiccup into an audible dropout.
+            // 8 frames is ~160 ms of slack at the default 20 ms frame.
+            speaker.open(format, Math.max(4096, config.frameSamples() * 2 * 8));
             speaker.start();
             speakerOk = true;
         } catch (Throwable e) {
@@ -164,20 +166,24 @@ public final class VoiceEngine {
         int samples = config.frameSamples();
         short[] out = new short[samples];
         byte[] bytes = new byte[samples * 2];
+        long frameNanos = config.frameNanos();
         long next = System.nanoTime();
         while (running) {
-            next += config.frameNanos();
-            long sleep = next - System.nanoTime();
-            if (sleep > 0) {
+            next += frameNanos;
+            long wait = next - System.nanoTime();
+            if (wait > 0) {
                 try {
-                    Thread.sleep(sleep / 1_000_000L, (int) (sleep % 1_000_000L));
+                    Thread.sleep(wait / 1_000_000L, (int) (wait % 1_000_000L));
                 } catch (InterruptedException e) {
                     return;
                 }
+            } else if (-wait > frameNanos * 4) {
+                // Stalled for several frames (GC, scheduling): restart the playout clock
+                // instead of writing a burst that would only stutter after the fact.
+                next = System.nanoTime();
             }
             Arrays.fill(out, (short) 0);
             long now = System.nanoTime();
-            boolean any = false;
             for (Iterator<Map.Entry<Integer, VoiceJitterBuffer>> it = jitter.entrySet().iterator(); it.hasNext(); ) {
                 Map.Entry<Integer, VoiceJitterBuffer> e = it.next();
                 VoiceJitterBuffer buffer = e.getValue();
@@ -188,18 +194,10 @@ public final class VoiceEngine {
                 }
                 short[] frame = buffer.poll(now);
                 if (frame == null) continue;
-                any = true;
                 int n = Math.min(samples, frame.length);
                 for (int i = 0; i < n; i++) {
                     int mixed = out[i] + frame[i];
                     out[i] = (short) Math.max(-32768, Math.min(32767, mixed));
-                }
-            }
-            if (!any && speakerOk) {
-                boolean others = !jitter.isEmpty();
-                if (!others) {
-                    mixedFrames++;
-                    continue;
                 }
             }
             for (int i = 0; i < samples; i++) {
@@ -207,11 +205,12 @@ public final class VoiceEngine {
                 bytes[i * 2] = (byte) s;
                 bytes[i * 2 + 1] = (byte) (s >> 8);
             }
+            // Feed the line on every tick, silence included. A line that is not written
+            // drains and then clicks when audio resumes.
             try {
                 speaker.write(bytes, 0, bytes.length);
                 mixedFrames++;
-            } catch (Throwable e) {
-                continue;
+            } catch (Throwable ignored) {
             }
         }
     }

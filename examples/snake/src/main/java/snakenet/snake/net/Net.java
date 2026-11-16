@@ -71,6 +71,14 @@ public final class Net {
     private Net() {
     }
 
+    /**
+     * Forces this class to be initialised so every message name is declared in this process.
+     * A dedicated server must call it at start-up: until the protocol class is touched, the
+     * engine has no table entry for the game's messages and cannot decode them.
+     */
+    public static void init() {
+    }
+
     public static String kindName(int kind) {
         return kind == KIND_CHESS ? "chess" : "snake";
     }

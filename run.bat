@@ -4,10 +4,15 @@ setlocal enabledelayedexpansion
 title SNAKE NET
 cd /d "%~dp0"
 
+rem Pick the game from --game=snake / --game=chess.
+rem Do not use "for %%a in (%*)" or %1..%9 here: cmd treats "=" as an argument
+rem separator in both, so "--game=chess" arrives as "--game" plus "chess" and the
+rem check never matches. findstr sees the raw argument string with "=" intact.
+set "ARGS=%*"
 set "GAME=snake"
-for %%a in (%*) do (
-  if "%%a"=="--game=chess" set "GAME=chess"
-)
+echo(!ARGS!| findstr /i /c:"--game=chess" >nul
+if not errorlevel 1 set "GAME=chess"
+
 if "!GAME!"=="chess" (
   set "GAMEJAR=ChessNET.jar"
   set "GAMEMAIN=snakenet.chess.ChessMain"
@@ -66,7 +71,7 @@ if not defined JAVA (
   exit /b 1
 )
 
-echo   Starting on Java !JAVA_VER! ...
+echo   Starting !GAME! on Java !JAVA_VER! ...
 set "JAVAW=%JAVA:java.exe=javaw.exe%"
 set "EXTRA_CP="
 if exist "lib\*.jar" set "EXTRA_CP=;lib\*"

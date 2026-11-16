@@ -66,8 +66,8 @@ echo.
 echo   Done: NetCore.jar (engine)
 echo         SnakeNET.jar (snake client + server)
 echo         ChessNET.jar (chess client + server)
-echo   Run: run-snake.bat / run-chess.bat
-echo   Server: server-snake.bat / server-chess.bat
+echo   Run: examples\snake\play.bat / examples\chess\play.bat
+echo   Server: examples\snake\server.bat / examples\chess\server.bat
 echo.
 pause
 exit /b 0

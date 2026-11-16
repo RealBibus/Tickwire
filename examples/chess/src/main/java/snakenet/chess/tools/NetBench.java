@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class NetBench {
 
     public static void main(String[] args) throws Exception {
-        System.out.println("Snake NET / NetCore benchmark");
+        System.out.println("Chess NET / NetCore benchmark");
         System.out.println();
         compression();
         System.out.println();

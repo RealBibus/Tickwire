@@ -18,15 +18,25 @@ public final class BrowserScreen extends Screen {
 
     private final NeonButton bRefresh;
     private final NeonButton bCreate;
+    private final NeonButton bFind;
 
     public BrowserScreen(App app) {
         super(app);
 
+        bFind = add(new NeonButton("FIND MATCH", NeonButton.Style.PRIMARY, 560, 720, 240, 52,
+                this::toggleSearch));
         bRefresh = add(new NeonButton("REFRESH", NeonButton.Style.SECONDARY, 820, 720, 150, 52,
                 app::refreshHub));
-        bCreate = add(new NeonButton("CREATE LOBBY", NeonButton.Style.PRIMARY, 980, 720, 200, 52,
+        bCreate = add(new NeonButton("CREATE LOBBY", NeonButton.Style.SECONDARY, 980, 720, 200, 52,
                 () -> app.createLobby(defaultConfig())));
         add(new NeonButton("Back", NeonButton.Style.SECONDARY, 56, 44, 100, 42, app::leaveToHome));
+    }
+
+    /** Joins or leaves the automatic matchmaking queue. */
+    private void toggleSearch() {
+        if (app.matchmaking()) app.cancelMatch();
+        else app.findMatch();
+        refresh();
     }
 
     private GameConfig defaultConfig() {
@@ -47,6 +57,10 @@ public final class BrowserScreen extends Screen {
         }
         bCreate.enabled = app.client() != null;
         bRefresh.enabled = app.client() != null;
+        bFind.enabled = app.client() != null;
+        boolean searching = app.matchmaking();
+        bFind.label = searching ? "CANCEL SEARCH" : "FIND MATCH";
+        bFind.style = searching ? NeonButton.Style.DANGER : NeonButton.Style.PRIMARY;
     }
 
     @Override
@@ -59,8 +73,11 @@ public final class BrowserScreen extends Screen {
     protected void paintScreen(Graphics2D g) {
         Brush.text(g, "Lobbies", 56, 120, Theme.display(42), Theme.TEXT);
         String server = app.serverName().isBlank() ? "hub" : app.serverName();
-        Brush.text(g, "Connected to " + server + " — pick a lobby or create your own", 58, 148,
-                Theme.font(15), Theme.MUTED);
+        boolean searching = app.matchmaking();
+        Brush.text(g, searching
+                        ? "Searching for an opponent — you will be moved into a lobby automatically"
+                        : "Connected to " + server + " — pick a lobby, create your own, or find a match",
+                58, 148, Theme.font(15), searching ? Theme.ACCENT : Theme.MUTED);
 
         g.setColor(new Color(0x1B, 0x22, 0x2C, 230));
         g.fill(new RoundRectangle2D.Double(900, 88, 324, 46, 23, 23));

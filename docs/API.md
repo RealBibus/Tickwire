@@ -449,9 +449,14 @@ voice.onVoice(playerId, sequence, pcm);
 voice.stop();
 ```
 
-`VoiceJitterBuffer.push` rejects duplicates, late frames and oversized packets, and `poll` returns
-silence when a sequence gap is concealed. The target depth starts at `jitterTargetFrames` and grows
-up to `jitterMaxFrames` when the link is uneven. A speaker with no frames for 400 ms is removed.
+`VoiceJitterBuffer.push` rejects duplicates, late frames and oversized packets. `poll` is driven
+once per frame by the mixer and always returns a block while a stream is playing: a missing packet
+is concealed by repeating the last frame with a fade, so the speaker line is never left empty. It
+returns `null` only while pre-filling to the target depth or after 300 ms without frames. When the
+queue reaches `jitterTargetFrames + 2`, the newest arrivals are dropped instead of the oldest, so
+queued audio keeps playing back-to-back. The target depth starts at `jitterTargetFrames`, grows by
+one frame after three underruns in a row (up to `jitterMaxFrames`) and shrinks back after 5 s of a
+stable stream. A speaker with no frames for 400 ms is removed.
 
 `VoiceGuard.accept` enforces:
 

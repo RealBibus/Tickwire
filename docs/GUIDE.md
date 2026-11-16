@@ -648,6 +648,20 @@ that folder to the classpath.
 
 Voice is **never** retransmitted. A late voice frame is worse than a lost one.
 
+Two rules keep the result smooth, and both are already implemented in the engine, but they matter if
+you write your own playback:
+
+1. **Deliver received frames straight from the network thread** to `onVoice`. Marshalling every
+   20 ms frame onto the Swing EDT delays them under load and delivers them in bursts; the buffer
+   then has to skip or conceal, which is exactly what "choppy" sounds like.
+2. **Feed the speaker line every frame**, silence included. `VoiceEngine` writes a 20 ms block on
+   every tick and conceals a missing packet by repeating the last frame with a fade, so the device
+   never drains. A line that goes quiet and then resumes clicks and stutters.
+
+`VoiceEngine.jitterQueued()` and `jitterTarget()` show the live depth and target for each speaker:
+a target that keeps climbing means the link is genuinely uneven, while a full queue with dropped
+frames means the sender is running ahead of the playout clock.
+
 ---
 
 ## 13. Reconnect and resume
@@ -840,7 +854,7 @@ A launcher should:
 - pass command-line arguments through,
 - keep the console open when the process exits with an error.
 
-The `.bat` files in the repository root are working examples; copy and rename them.
+The `.bat` files in the repository root and in the example folders are working examples; copy and rename them.
 
 ---
 
@@ -928,6 +942,13 @@ not a network bug.
 **Voice does not start.**
 Check microphone permissions. `VoiceEngine.micOk()` and `speakerOk()` report device state.
 `webRtcAvailable()` is false unless the optional stack is installed; the engine then uses UDP.
+
+**Voice is choppy or stutters for the listener.**
+The playout side is the usual culprit, not the encoder. Make sure frames reach `onVoice` from the
+network thread rather than through `SwingUtilities.invokeLater`, and that the speaker line is fed on
+every frame. Then watch `jitterQueued()` and `jitterTarget()`: a climbing target means the link really
+is uneven (raise `withJitter` target, check Wi-Fi), while `dropped()` growing at a steady state means
+frames arrive faster than the playout clock consumes them.
 
 **The game window opens but the match does not start.**
 A host must start the server, connect, create a lobby, and press start. On a dedicated server,
