@@ -1,6 +1,6 @@
 # Chess example
 
-Chess is a separate game on the same NetCore engine. It has its own source tree, JAR, launcher,
+Chess is a separate game on the same TickwireCore engine. It has its own source tree, JAR, launcher,
 dedicated server, protocol, two-player lobby and board renderer. It is not a toggle inside the
 snake game.
 
@@ -26,7 +26,7 @@ In the lobby choose **White**, **Black** or **Random**, choose the **bot difficu
 press **START MATCH**. A lone host gets a bot opponent when the match starts; a second
 player joins the lobby and takes the opposite colour.
 
-Rules, search and FEN state live in `src/main/java/snakenet/chess/Chess.java`. Drawing and
+Rules, search and FEN state live in `src/main/java/tickwire/chess/Chess.java`. Drawing and
 input live in `ChessBoardView.java`; the board animates moves, highlights legal
 destinations, pulses the selection and glows on check. The server owns the board and
 replicates `fen`, `turn`, `phase`, `winner` and `reason` as sync vars.

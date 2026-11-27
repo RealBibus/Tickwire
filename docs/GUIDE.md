@@ -1,7 +1,7 @@
-# Building a multiplayer game with NetCore
+# Building a multiplayer game with TickwireCore
 
 This is the practical guide to the engine. It explains how the pieces fit together and how to
-build your own game on top of `NetCore.jar` — without changing or even reading the engine source.
+build your own game on top of `TickwireCore.jar` — without changing or even reading the engine source.
 There is no API dump here; every class mentioned is used in a working example and the complete
 listing lives in [API.md](API.md).
 
@@ -37,8 +37,8 @@ If you only want to play the two games that ship with the repository, read the
 ## 1. What you need
 
 - **JDK 25 or newer.** The build and the games target Java 25.
-- **`NetCore.jar`** — the engine. This is the only JAR a new game needs.
-- **`SnakeNET.jar` / `ChessNET.jar`** — the two independent example games. Useful as a reference,
+- **`TickwireCore.jar`** — the engine. This is the only JAR a new game needs.
+- **`TickwireSnake.jar` / `TickwireChess.jar`** — the two independent example games. Useful as a reference,
   not required by your game.
 - A text editor or IDE. No Gradle, Maven or other dependencies are required.
 
@@ -51,10 +51,10 @@ build.bat
 On Linux or macOS the same sources can be compiled with `javac`; the `.bat` files are only
 convenience wrappers for Windows.
 
-If you are starting a new project, copy `NetCore.jar` next to your sources and compile with:
+If you are starting a new project, copy `TickwireCore.jar` next to your sources and compile with:
 
 ```bat
-javac -cp "NetCore.jar" -d out src\mygame\*.java
+javac -cp "TickwireCore.jar" -d out src\mygame\*.java
 ```
 
 The engine is deliberately dependency-free. The optional WebRTC voice backend is the only thing
@@ -68,13 +68,13 @@ The engine solves the boring, error-prone part of multiplayer:
 
 | Concern | Engine module | What you get |
 |---|---|---|
-| Sending bytes over the network | `netcore.net` | UDP with reliability, ordering, fragmentation, retransmission, TCP fallback |
-| Keeping clients in sync | `netcore.netcode` | declared messages, RPC routing, replicated objects, SyncVars |
-| Running a fixed-rate simulation | `netcore.time` | `TickRunner`, `TickClock`, subtick slots |
-| Hiding latency | `netcore.predict` | input prediction, rollback, replay, smooth correction |
-| Measuring the link | `netcore.sync` | RTT, jitter, loss, clock offset |
-| Talking to players | `netcore.voice` | capture, jitter buffer, mixing, abuse guard |
-| Finding a game | `netcore.net` | LAN beacon/scanner, matchmaking queue |
+| Sending bytes over the network | `tickwirecore.net` | UDP with reliability, ordering, fragmentation, retransmission, TCP fallback |
+| Keeping clients in sync | `tickwirecore.netcode` | declared messages, RPC routing, replicated objects, SyncVars |
+| Running a fixed-rate simulation | `tickwirecore.time` | `TickRunner`, `TickClock`, subtick slots |
+| Hiding latency | `tickwirecore.predict` | input prediction, rollback, replay, smooth correction |
+| Measuring the link | `tickwirecore.sync` | RTT, jitter, loss, clock offset |
+| Talking to players | `tickwirecore.voice` | capture, jitter buffer, mixing, abuse guard |
+| Finding a game | `tickwirecore.net` | LAN beacon/scanner, matchmaking queue |
 
 What the engine deliberately does **not** do:
 
@@ -82,23 +82,23 @@ What the engine deliberately does **not** do:
 - It does not define a game protocol. You declare every message your game uses.
 - It does not choose a network model. Real-time and turn-based games use different subsets.
 
-This is why the same `NetCore.jar` runs both examples: a real-time snake with prediction and a
+This is why the same `TickwireCore.jar` runs both examples: a real-time snake with prediction and a
 turn-based chess game with authoritative legal moves. Your game is the application layer.
 
 ---
 
 ## 3. The mental model
 
-A multiplayer game built on NetCore has four layers:
+A multiplayer game built on TickwireCore has four layers:
 
 ```
   your UI / rendering
           |
   your game rules and state
           |
-  NetCore netcode        declared messages, SyncVars, prediction
+  TickwireCore netcode        declared messages, SyncVars, prediction
           |
-  NetCore transport      UDP/TCP, reliability, clock sync
+  TickwireCore transport      UDP/TCP, reliability, clock sync
 ```
 
 The server is authoritative. Clients send **intentions** (a direction, a move, a chat line), the
@@ -128,7 +128,7 @@ Create this structure:
 
 ```
 mygame/
-  NetCore.jar
+  TickwireCore.jar
   src/
     mygame/
       Main.java
@@ -143,22 +143,22 @@ generation.
 ```java
 package mygame;
 
-import netcore.netcode.Codecs;
-import netcore.netcode.Rpc;
+import tickwirecore.netcode.Codecs;
+import tickwirecore.netcode.Rpc;
 
 public final class Protocol {
     // client -> server
-    public static final Rpc<netcore.netcode.Msg> HELLO =
+    public static final Rpc<tickwirecore.netcode.Msg> HELLO =
             Rpc.server("mygame/hello", Codecs.MSG);
-    public static final Rpc<netcore.netcode.Msg> MOVE =
+    public static final Rpc<tickwirecore.netcode.Msg> MOVE =
             Rpc.server("mygame/move", Codecs.MSG);
 
     // server -> one client
-    public static final Rpc<netcore.netcode.Msg> WELCOME =
+    public static final Rpc<tickwirecore.netcode.Msg> WELCOME =
             Rpc.target("mygame/welcome", Codecs.MSG);
 
     // server -> everyone in a room
-    public static final Rpc<netcore.netcode.Msg> STATE =
+    public static final Rpc<tickwirecore.netcode.Msg> STATE =
             Rpc.observers("mygame/state", Codecs.MSG);
 }
 ```
@@ -166,9 +166,9 @@ public final class Protocol {
 Compile and run:
 
 ```bat
-javac -cp "NetCore.jar" -d out src\mygame\*.java
-java -cp "out;NetCore.jar" mygame.GameServerMain
-java -cp "out;NetCore.jar" mygame.GameClientMain
+javac -cp "TickwireCore.jar" -d out src\mygame\*.java
+java -cp "out;TickwireCore.jar" mygame.GameServerMain
+java -cp "out;TickwireCore.jar" mygame.GameClientMain
 ```
 
 The rest of this guide fills in those two classes.
@@ -801,7 +801,7 @@ A runnable JAR needs a manifest:
 ```
 Manifest-Version: 1.0
 Main-Class: mygame.Main
-Class-Path: NetCore.jar
+Class-Path: TickwireCore.jar
 ```
 
 Build it with the JDK tool:
@@ -819,7 +819,7 @@ java -jar MyGame.jar
 The example repository also supports a simpler layout where the launcher sets the classpath:
 
 ```bat
-java -cp "MyGame.jar;NetCore.jar" mygame.Main
+java -cp "MyGame.jar;TickwireCore.jar" mygame.Main
 ```
 
 ### Dedicated server
@@ -837,11 +837,11 @@ public static void main(String[] args) {
 ```
 
 Print the address the players should use, then stop with Ctrl+C. The examples do exactly this in
-their own `snakenet.snake.server.StandaloneServer` and `snakenet.chess.server.StandaloneServer`:
+their own `tickwire.snake.server.StandaloneServer` and `tickwire.chess.server.StandaloneServer`:
 
 ```bat
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeServer --port=45800
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessServer --port=45801
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SnakeServer --port=45800
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.ChessServer --port=45801
 ```
 
 ### A good launcher
@@ -911,9 +911,9 @@ server, and only then creates or joins a lobby; neither example can start a serv
 
 ```bat
 build.bat
-java -Djava.awt.headless=true -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SelfTest
-java -Djava.awt.headless=true -cp "ChessNET.jar;NetCore.jar" snakenet.chess.SelfTest
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.SubtickProbe 64 8
+java -Djava.awt.headless=true -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SelfTest
+java -Djava.awt.headless=true -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.SelfTest
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.SubtickProbe 64 8
 ```
 
 Each `SelfTest` covers the engine plus its own game and a full networked round. A green run is
@@ -958,10 +958,10 @@ player and never starts a game by itself.
 ### Useful tools
 
 ```bat
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.NetBench
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.UiShots docs\screens\snake
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.tools.UiShots docs\screens\chess
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.NetBench
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.UiShots docs\screens\snake
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.tools.UiShots docs\screens\chess
 ```
 
 `ChaosProxy` adds latency and loss, so you can test prediction and voice under bad conditions.

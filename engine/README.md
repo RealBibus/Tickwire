@@ -1,12 +1,12 @@
-# NetCore — networking engine
+# TickwireCore — networking engine
 
-NetCore is a dependency-free Java networking engine: a tick scheduler, UDP/TCP transport with its
+TickwireCore is a dependency-free Java networking engine: a tick scheduler, UDP/TCP transport with its
 own reliability layer, clock synchronisation, client-side prediction and an engine-level voice path.
 It has no knowledge of snake. The game supplies bytes and its own simulation model, so the same
 engine can drive any turn-based or real-time game.
 
 ```
-engine/src/main/java/netcore/
+engine/src/main/java/tickwirecore/
   time/      TickConfig, TickMode, TickClock, TickRunner, TickStats
   net/       NetServer, NetClient, Connection, Transport, TcpTransport, UdpPeer,
              Packet, FrameCodec, NetCodec, NetConfig, NetInfo, NetStats, LanDiscovery,
@@ -20,8 +20,8 @@ engine/src/main/java/netcore/
   
 ```
 
-Java 25 or newer. Build it with `build.bat`, which produces `NetCore.jar`. A game only needs
-`NetCore.jar` on its compile and run classpath.
+Java 25 or newer. Build it with `build.bat`, which produces `TickwireCore.jar`. A game only needs
+`TickwireCore.jar` on its compile and run classpath.
 
 ## 1. Ticks
 
@@ -484,7 +484,7 @@ VoiceConfig webrtc = VoiceConfig.DEFAULT.withMode(VoiceMode.WEBRTC);
 When the mode is `WEBRTC`, `VoiceEngine.start()` looks for all three pieces:
 
 1. `dev.onvoid.webrtc.PeerConnectionFactory` on the classpath (the `webrtc-java` core), and
-2. a `ServiceLoader` provider of `netcore.voice.WebRtcVoiceAdapter`, and
+2. a `ServiceLoader` provider of `tickwirecore.voice.WebRtcVoiceAdapter`, and
 3. a successful `adapter.open(config, sender)` that reports `active()`.
 
 If any piece is missing or fails, the engine falls back to the built-in UDP path automatically.
@@ -504,7 +504,7 @@ public final class MyWebRtcAdapter implements WebRtcVoiceAdapter {
 }
 ```
 
-Register it in `META-INF/services/netcore.voice.WebRtcVoiceAdapter`. Put `webrtc-java` and its
+Register it in `META-INF/services/tickwirecore.voice.WebRtcVoiceAdapter`. Put `webrtc-java` and its
 native library in `lib/*.jar`; `build.bat` and `run.bat` add that folder to the classpath
 automatically. Without those files the game still builds and runs on UDP.
 
@@ -549,8 +549,8 @@ The games ship independent headless server entry points. Each starts a hub, lets
 lobbies, and stops with Ctrl+C. No client window is created:
 
 ```bat
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeServer --port=45800
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessServer --port=45801
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SnakeServer --port=45800
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.ChessServer --port=45801
 ```
 
 The UI launchers are thin wrappers around these: `examples/snake/play.bat` / `examples/snake/server.bat` and
@@ -559,9 +559,9 @@ scripts: `build.bat`, `run.bat` and `allow-firewall.bat`.
 
 ```bat
 build.bat
-java -Djava.awt.headless=true -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SelfTest
-java -Djava.awt.headless=true -cp "ChessNET.jar;NetCore.jar" snakenet.chess.SelfTest
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.SubtickProbe 64 8
+java -Djava.awt.headless=true -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SelfTest
+java -Djava.awt.headless=true -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.SelfTest
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.SubtickProbe 64 8
 ```
 
 The snake self-test covers ticks, the tick clock, prediction and replay, compression, quality

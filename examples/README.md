@@ -7,14 +7,14 @@ Two separate games run on the same engine build:
 
 Each folder is a complete, independent program. It has its own source tree, protocol, UI, client
 entry point, dedicated server entry point, play and server launchers. Nothing is shared between
-the two games except the `NetCore.jar` engine library.
+the two games except the `TickwireCore.jar` engine library.
 
 The build produces one JAR per game:
 
 ```
-SnakeNET.jar   snakenet.snake.*    client + server
-ChessNET.jar   snakenet.chess.*    client + server
-NetCore.jar    netcore.*           engine library
+TickwireSnake.jar   tickwire.snake.*    client + server
+TickwireChess.jar   tickwire.chess.*    client + server
+TickwireCore.jar    tickwirecore.*           engine library
 ```
 
 Build once from the root:

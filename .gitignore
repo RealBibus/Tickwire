@@ -12,7 +12,7 @@
 
 # Package Files #
 *.jar
-!SnakeNET.jar
+!TickwireSnake.jar`r`n!TickwireChess.jar`r`n!TickwireCore.jar
 *.war
 *.nar
 *.ear

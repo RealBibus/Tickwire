@@ -1,6 +1,6 @@
 # Snake example
 
-Standalone snake game on the NetCore engine.
+Standalone snake game on the TickwireCore engine.
 
 ```
 build.bat                 once, from the repository root
@@ -15,7 +15,7 @@ screen and press **CONNECT**. The hub opens after connecting; create a lobby the
 `examples\snake\server.bat` runs a headless snake server with no local player. It never starts a match by
 itself.
 
-Game code lives in `src/main/java/snakenet/snake/`: rules (`SnakeState`), the bot
+Game code lives in `src/main/java/tickwire/snake/`: rules (`SnakeState`), the bot
 (`BotBrain`), prediction and render math, plus the `SnakeMain` and `SnakeServer` entry
 points.
 

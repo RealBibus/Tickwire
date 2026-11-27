@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal enabledelayedexpansion
-title SNAKE NET
+title TICKWIRE
 cd /d "%~dp0"
 
 rem Pick the game from --game=snake / --game=chess.
@@ -14,11 +14,11 @@ echo(!ARGS!| findstr /i /c:"--game=chess" >nul
 if not errorlevel 1 set "GAME=chess"
 
 if "!GAME!"=="chess" (
-  set "GAMEJAR=ChessNET.jar"
-  set "GAMEMAIN=snakenet.chess.ChessMain"
+  set "GAMEJAR=TickwireChess.jar"
+  set "GAMEMAIN=tickwire.chess.ChessMain"
 ) else (
-  set "GAMEJAR=SnakeNET.jar"
-  set "GAMEMAIN=snakenet.snake.SnakeMain"
+  set "GAMEJAR=TickwireSnake.jar"
+  set "GAMEMAIN=tickwire.snake.SnakeMain"
 )
 
 if not exist "!GAMEJAR!" (
@@ -29,9 +29,9 @@ if not exist "!GAMEJAR!" (
   pause
   exit /b 1
 )
-if not exist "NetCore.jar" (
+if not exist "TickwireCore.jar" (
   echo.
-  echo   NetCore.jar not found - this is the network engine, the game cannot start without it.
+  echo   TickwireCore.jar not found - this is the network engine, the game cannot start without it.
   echo   Run build.bat.
   echo.
   pause
@@ -61,10 +61,10 @@ if not defined JAVA call :deep "%USERPROFILE%\.vscode\extensions"
 
 if not defined JAVA (
   echo.
-  echo   Java 25 or newer was not found.
+  echo   Java 21 or newer was not found.
   echo.
   echo   Download and install free Java 25+ from:
-  echo     https://adoptium.net/temurin/releases/?version=25
+  echo     https://adoptium.net/temurin/releases/?version=21
   echo   then run run.bat again.
   echo.
   pause
@@ -76,9 +76,9 @@ set "JAVAW=%JAVA:java.exe=javaw.exe%"
 set "EXTRA_CP="
 if exist "lib\*.jar" set "EXTRA_CP=;lib\*"
 if exist "%JAVAW%" (
-  start "" "%JAVAW%" -cp "!GAMEJAR!;NetCore.jar!EXTRA_CP!" !GAMEMAIN! %*
+  start "" "%JAVAW%" -cp "!GAMEJAR!;TickwireCore.jar!EXTRA_CP!" !GAMEMAIN! %*
 ) else (
-  start "" "%JAVA%" -cp "!GAMEJAR!;NetCore.jar!EXTRA_CP!" !GAMEMAIN! %*
+  start "" "%JAVA%" -cp "!GAMEJAR!;TickwireCore.jar!EXTRA_CP!" !GAMEMAIN! %*
 )
 exit /b 0
 
@@ -86,8 +86,8 @@ exit /b 0
 if not exist "%~1" exit /b 0
 set "MAJOR="
 set "FIRST=0"
-"%~1" -version > "%TEMP%\snakenet_java.txt" 2>&1
-for /f "usebackq tokens=1,2,3,4" %%a in ("%TEMP%\snakenet_java.txt") do (
+"%~1" -version > "%TEMP%\tickwire_java.txt" 2>&1
+for /f "usebackq tokens=1,2,3,4" %%a in ("%TEMP%\tickwire_java.txt") do (
   if !FIRST!==0 (
     call :take "%%a"
     if not defined MAJOR call :take "%%b"
@@ -100,7 +100,7 @@ if not defined MAJOR exit /b 0
 set "JAVA_VER=!MAJOR!"
 for /f "tokens=1 delims=." %%a in ("!MAJOR!") do set "MAJOR=%%a"
 if "!MAJOR!"=="1" exit /b 0
-if !MAJOR! LSS 25 exit /b 0
+if !MAJOR! LSS 21 exit /b 0
 set "JAVA=%~1"
 exit /b 0
 

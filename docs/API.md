@@ -1,4 +1,4 @@
-# Snake NET — API and protocol reference
+# Tickwire — API and protocol reference
 
 This document describes the complete public surface of the engine and the wire protocol used by the
 game. The engine reference is repeated here in compact form; [engine/README.md](../engine/README.md)
@@ -25,12 +25,12 @@ Contents:
 
 ```bat
 build.bat
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeMain
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessMain
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SnakeMain
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.ChessMain
 ```
 
-`build.bat` compiles the engine first, then each game independently. It writes `NetCore.jar`,
-`SnakeNET.jar` and `ChessNET.jar`. The compiler and runtime are JDK 25; the scripts find the JDK
+`build.bat` compiles the engine first, then each game independently. It writes `TickwireCore.jar`,
+`TickwireSnake.jar` and `TickwireChess.jar`. The compiler and runtime are JDK 25; the scripts find the JDK
 through `JAVA_HOME`, `PATH` or the usual install folders.
 
 If a `lib` folder exists, both scripts add `lib/*.jar` to the compile and run classpath. The folder
@@ -164,8 +164,8 @@ public API.
 
 ## 4. Declared messages, RPCs and sync vars
 
-The engine contains no game protocol constants. `netcore.netcode` provides primitives, and the game
-declares every message in `snakenet.net.Net`.
+The engine contains no game protocol constants. `tickwirecore.netcode` provides primitives, and the game
+declares every message in `tickwire.net.Net`.
 
 ### Message declaration
 
@@ -251,7 +251,7 @@ Flow: `HELLO` → `HUB` + `ROOM…` → `LOBBY_CREATE` / `LOBBY_JOIN` → `JOINE
 
 ### Client to server
 
-All of these are declared with `Rpc.server(...)` in `snakenet.net.Net`.
+All of these are declared with `Rpc.server(...)` in `tickwire.net.Net`.
 
 | Declared name | Fields | Meaning |
 |---|---|---|
@@ -474,7 +474,7 @@ snapshot.
 The engine selects WebRTC only when all of the following are true:
 
 1. `dev.onvoid.webrtc.PeerConnectionFactory` is on the classpath.
-2. A `ServiceLoader` provider of `netcore.voice.WebRtcVoiceAdapter` exists.
+2. A `ServiceLoader` provider of `tickwirecore.voice.WebRtcVoiceAdapter` exists.
 3. The adapter opens successfully and reports `active()`.
 
 Otherwise `VoiceMode.WEBRTC` falls back to UDP. `VoiceEngine.backend()`, `webRtcAvailable()` and
@@ -483,7 +483,7 @@ Otherwise `VoiceMode.WEBRTC` falls back to UDP. `VoiceEngine.backend()`, `webRtc
 ```
 lib/webrtc-java.jar
 lib/webrtc-native.dll
-META-INF/services/netcore.voice.WebRtcVoiceAdapter   -> your implementation
+META-INF/services/tickwirecore.voice.WebRtcVoiceAdapter   -> your implementation
 ```
 
 The build and run scripts pick up `lib/*.jar` automatically.
@@ -596,10 +596,10 @@ protocol, source tree, client and dedicated server entry point; chess is not a t
 snake lobby. A client never creates a server: it connects to a running server, then creates or
 joins a lobby on that server's hub.
 
-* **Snake** (`snakenet.snake.*`, `SnakeNET.jar`): the room runs the snake simulation described in
+* **Snake** (`tickwire.snake.*`, `TickwireSnake.jar`): the room runs the snake simulation described in
   sections 6–7. The host configures board size, speed, tick rate, subtick, walls and whether a
   snake may pass through its own body (`safeSelf`, on by default).
-* **Chess** (`snakenet.chess.*`, `ChessNET.jar`): the room is a two-player chess match. The host
+* **Chess** (`tickwire.chess.*`, `TickwireChess.jar`): the room is a two-player chess match. The host
   picks a colour (`chessSide`) and a bot depth (`chessBotDepth`), then starts the match.
 
 Chess flow:
@@ -663,15 +663,15 @@ and the authoritative turn land on the same cell boundary.
 ## 13. Tools and tests
 
 ```bat
-java -Djava.awt.headless=true -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SelfTest
-java -Djava.awt.headless=true -cp "ChessNET.jar;NetCore.jar" snakenet.chess.SelfTest
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.SubtickProbe 64 8
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeServer --port=45800
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessServer --port=45801
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.NetBench
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.UiShots docs\screens\snake
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.tools.UiShots docs\screens\chess
+java -Djava.awt.headless=true -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SelfTest
+java -Djava.awt.headless=true -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.SelfTest
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.SubtickProbe 64 8
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SnakeServer --port=45800
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.ChessServer --port=45801
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.NetBench
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.UiShots docs\screens\snake
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.tools.UiShots docs\screens\chess
 ```
 
 The snake self-test runs 216 checks: ticks and clock maths, motion continuity, grid-aligned turns,

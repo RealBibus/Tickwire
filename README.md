@@ -1,4 +1,4 @@
-# Snake NET
+# Tickwire
 
 Two complete multiplayer games on one small, dependency-free Java engine.
 
@@ -9,7 +9,7 @@ input, bots, voice chat and many independent lobbies per server.
 and a two-player lobby with side selection.
 
 Both are examples of the same engine. Neither game needs engine source changes to play, extend or
-replace — the engine ships as `NetCore.jar`. The games themselves are fully separate: different
+replace — the engine ships as `TickwireCore.jar`. The games themselves are fully separate: different
 JARs, protocols, source trees, lobbies and server programs.
 
 ![Chess](docs/screens/chess/4-chess.png)
@@ -29,9 +29,9 @@ build.bat
 This compiles the engine and both games independently and writes:
 
 ```
-NetCore.jar    the engine
-SnakeNET.jar   snake client + snake dedicated server
-ChessNET.jar   chess client + chess dedicated server
+TickwireCore.jar    the engine
+TickwireSnake.jar   snake client + snake dedicated server
+TickwireChess.jar   chess client + chess dedicated server
 ```
 
 ## Play
@@ -75,10 +75,10 @@ the address. Players connect to it with the connection screen, then create or jo
 dedicated server has no local player and never starts a match by itself.
 
 ```bat
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SnakeServer --port=45800
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.ChessServer --port=45801
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.server.StandaloneServer --port=45800
-java -cp "ChessNET.jar;NetCore.jar" snakenet.chess.server.StandaloneServer --port=45801
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SnakeServer --port=45800
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.ChessServer --port=45801
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.server.StandaloneServer --port=45800
+java -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.server.StandaloneServer --port=45801
 ```
 
 ### Chess is a separate game
@@ -135,7 +135,7 @@ More screens are in [`docs/screens`](docs/screens).
 
 ## What is in the engine
 
-`NetCore.jar` is a plain Java library with no knowledge of snake or chess:
+`TickwireCore.jar` is a plain Java library with no knowledge of snake or chess:
 
 - fixed-rate and subtick tick scheduling;
 - UDP transport with reliability, ordering, fragmentation, retransmission, compression and a TCP
@@ -152,10 +152,10 @@ The games own their protocol, rules, lobbies, rendering and UI. That split is wh
 ship as a self-contained program on top of the same engine.
 
 ```
-engine/src/main/java/netcore/          engine sources
+engine/src/main/java/tickwirecore/          engine sources
 examples/snake/src/main/java/          snake: client, core, net, server, tools, ui
 examples/chess/src/main/java/          chess: client, core, net, server, tools, ui
-docs/GUIDE.md                          build your own game with NetCore.jar
+docs/GUIDE.md                          build your own game with TickwireCore.jar
 docs/API.md                            complete protocol and class reference
 ```
 
@@ -171,8 +171,8 @@ The guide is written for people who want to use the JAR, not the engine source:
 A new game needs exactly one dependency:
 
 ```bat
-javac -cp "NetCore.jar" -d out src\mygame\*.java
-java  -cp "out;NetCore.jar" mygame.Main
+javac -cp "TickwireCore.jar" -d out src\mygame\*.java
+java  -cp "out;TickwireCore.jar" mygame.Main
 ```
 
 Start with the checklist at the end of the guide. It covers the decisions that cause most
@@ -182,11 +182,11 @@ joiner receives the full state.
 ## Tests and tools
 
 ```bat
-java -Djava.awt.headless=true -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.SelfTest
-java -Djava.awt.headless=true -cp "ChessNET.jar;NetCore.jar" snakenet.chess.SelfTest
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.SubtickProbe 64 8
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.NetBench
-java -cp "SnakeNET.jar;NetCore.jar" snakenet.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
+java -Djava.awt.headless=true -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.SelfTest
+java -Djava.awt.headless=true -cp "TickwireChess.jar;TickwireCore.jar" tickwire.chess.SelfTest
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.SubtickProbe 64 8
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.NetBench
+java -cp "TickwireSnake.jar;TickwireCore.jar" tickwire.snake.tools.ChaosProxy 45990 127.0.0.1 45800 80 20 2
 ```
 
 The snake self-test runs 220 checks across ticks, transport, compression, prediction, voice,
