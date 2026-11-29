@@ -79,7 +79,7 @@ public final class TcpTransport implements Transport, Runnable {
     }
 
     public Packet data(byte[] payload) {
-        return new Packet(Packet.DATA, seq.incrementAndGet(), payload);
+        return new Packet(Packet.DATA, seq.incrementAndGet(), payload, true, NetChannel.RELIABLE_EVENT);
     }
 
     public NetStats stats() {

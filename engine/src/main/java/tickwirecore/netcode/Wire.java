@@ -12,6 +12,7 @@ public final class Wire {
 
     public static final byte TEXT = 0;
     public static final byte VOICE = 1;
+    public static final byte SNAPSHOT = 2;
 
     private Wire() {
     }
@@ -32,7 +33,9 @@ public final class Wire {
     }
 
     public static List<Msg> decode(byte[] data) {
-        int offset = (data.length > 0 && data[0] == TEXT) ? 1 : 0;
+        if (data == null || data.length == 0) return List.of();
+        if (data[0] == VOICE || data[0] == SNAPSHOT) return List.of();
+        int offset = data[0] == TEXT ? 1 : 0;
         String text = new String(data, offset, data.length - offset, StandardCharsets.UTF_8);
         List<Msg> out = new ArrayList<>(4);
         for (String line : text.split("\n")) {
@@ -40,6 +43,25 @@ public final class Wire {
             Msg m = Msg.parse(line);
             if (m != null) out.add(m);
         }
+        return out;
+    }
+
+    public static boolean isSnapshot(byte[] data) {
+        return data != null && data.length > 0 && data[0] == SNAPSHOT;
+    }
+
+    public static byte[] encodeSnapshot(byte[] snapshotPayload) {
+        if (snapshotPayload == null) snapshotPayload = new byte[0];
+        byte[] out = new byte[snapshotPayload.length + 1];
+        out[0] = SNAPSHOT;
+        System.arraycopy(snapshotPayload, 0, out, 1, snapshotPayload.length);
+        return out;
+    }
+
+    public static byte[] snapshotPayload(byte[] data) {
+        if (!isSnapshot(data)) return new byte[0];
+        byte[] out = new byte[data.length - 1];
+        System.arraycopy(data, 1, out, 0, out.length);
         return out;
     }
 

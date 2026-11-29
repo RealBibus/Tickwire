@@ -682,7 +682,7 @@ public final class Room {
     }
 
     private void broadcastRoom(byte[] payload) {
-        server.sendTo(members(), payload, true);
+        server.sendTo(members(), payload, true, tickwirecore.net.NetChannel.RELIABLE_EVENT);
     }
 
     void broadcastLobby() {

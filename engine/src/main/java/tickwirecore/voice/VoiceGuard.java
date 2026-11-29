@@ -38,12 +38,20 @@ public final class VoiceGuard {
         }
         if (lastSequence >= 0) {
             int delta = (sequence - lastSequence) & 0xffff;
-            if (delta == 0 || delta > 0x8000) {
+            if (delta == 0) {
                 rejectedOrder++;
                 return false;
             }
+            // Allow small reordering; drop only packets that are clearly too old.
+            if (delta > 0x8000) {
+                int behind = (0x10000 - delta) & 0xffff;
+                if (behind > config.jitterMaxFrames() * 4) {
+                    rejectedOrder++;
+                    return false;
+                }
+            }
         }
-        long minInterval = Math.max(1_000_000L, config.frameNanos() / 2);
+        long minInterval = Math.max(500_000L, config.frameNanos() / 4);
         if (lastAcceptNanos > 0 && nowNanos - lastAcceptNanos < minInterval) {
             rejectedInterval++;
             return false;

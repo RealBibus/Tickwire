@@ -18,8 +18,8 @@ public final class NetConfig {
         private int maxBytesPerSec = 1024 * 1024;
         private int controlPacketsPerSec = 200;
         private int controlBytesPerSec = 256 * 1024;
-        private int voicePacketsPerSec = 60;
-        private int voiceBytesPerSec = 96 * 1024;
+        private int voicePacketsPerSec = 80;
+        private int voiceBytesPerSec = 128 * 1024;
         private boolean autoReconnect = true;
         private int reconnectWindowMs = 30_000;
         private int silentLossMs = 800;

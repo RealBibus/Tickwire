@@ -145,7 +145,8 @@ public final class GameScreen extends Screen {
 
     private void sendMove(Chess.Move move) {
         app.send(Msg.of(Net.CHESS_MOVE).put("p", app.myId())
-                .put("f", move.from).put("t", move.to).put("pr", move.promotion));
+                .put("f", move.from).put("t", move.to).put("pr", move.promotion),
+                true, tickwirecore.net.NetChannel.RELIABLE_EVENT);
     }
 
     @Override

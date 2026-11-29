@@ -264,18 +264,26 @@ public final class NetClient implements Transport.Listener, AutoCloseable {
     }
 
     public void send(byte[] payload) {
+        send(payload, true, NetChannel.RELIABLE_EVENT);
+    }
+
+    public void send(byte[] payload, boolean reliable, NetChannel channel) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, true));
+        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, reliable, channel == null ? NetChannel.RELIABLE_EVENT : channel));
     }
 
     public void sendUnreliable(byte[] payload) {
+        sendUnreliable(payload, NetChannel.STATE);
+    }
+
+    public void sendUnreliable(byte[] payload, NetChannel channel) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, false));
+        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, false, channel));
     }
 
     public void sendVoice(byte[] payload) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(Packet.VOICE, 0, payload, false));
+        if (t != null) t.send(new Packet(Packet.VOICE, 0, payload, false, NetChannel.VOICE));
     }
 
     public ClockSync clock() {

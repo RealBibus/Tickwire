@@ -60,10 +60,13 @@ public final class GameClient implements NetClient.Listener {
             int payloadBytes = payload.length - 5;
             if (payloadBytes < 2 || (payloadBytes & 1) != 0) return;
             short[] pcm = VoicePacket.readPcm(payload, 5, payloadBytes);
-            // Voice goes straight to the jitter buffer on this (network) thread. Handing every
-            // 20 ms frame to the Swing EDT delayed them under load and delivered them in
-            // bursts, which is exactly what makes speech sound choppy.
             listener.onVoice(playerId, sequence, pcm);
+            return;
+        }
+        if (Wire.isSnapshot(payload)) {
+            Msg ack = netcode.snapshotAckFromPayload(payload);
+            netcode.applyPayload(payload);
+            if (ack != null) send(ack, false, tickwirecore.net.NetChannel.STATE);
             return;
         }
         List<Msg> frame = Wire.decode(payload);
@@ -102,6 +105,14 @@ public final class GameClient implements NetClient.Listener {
 
     public void send(Msg message) {
         if (net != null && net.isOpen()) net.send(Wire.encode(message));
+    }
+
+    public void send(Msg message, boolean reliable, tickwirecore.net.NetChannel channel) {
+        if (net != null && net.isOpen()) net.send(Wire.encode(message), reliable, channel);
+    }
+
+    public void sendUnreliable(Msg message, tickwirecore.net.NetChannel channel) {
+        send(message, false, channel);
     }
 
     public ClockSync clock() {

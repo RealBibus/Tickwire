@@ -25,9 +25,39 @@ public final class NetworkClient {
     }
 
     public boolean apply(Msg message) {
-        if (message == null || !message.is(NetworkObject.SYNC)) return false;
-        local.applySync(message);
+        if (message == null) return false;
+        if (message.is(NetworkObject.SYNC)) {
+            local.applySync(message);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean applyPayload(byte[] payload) {
+        if (Wire.isSnapshot(payload)) {
+            local.applySnapshot(Wire.snapshotPayload(payload));
+            return true;
+        }
+        for (Msg m : Wire.decode(payload)) apply(m);
         return true;
+    }
+
+    public Msg snapshotAckFromPayload(byte[] payload) {
+        if (!Wire.isSnapshot(payload)) return null;
+        byte[] p = Wire.snapshotPayload(payload);
+        if (p.length < 2) return null;
+        try {
+            tickwirecore.codec.BitReader r = new tickwirecore.codec.BitReader(p);
+            int type = r.readU8();
+            if (type != 1 && type != 2) return null;
+            int obj = r.readVarUInt();
+            int seq = r.readVarUInt();
+            return snapshotAck(obj, seq);
+        } catch (Exception ignored) { return null; }
+    }
+
+    public Msg snapshotAck(int objectId, int seq) {
+        return Msg.of(NetworkObject.SNAPSHOT_ACK).put("o", objectId).put("s", seq);
     }
 
     public void reset() {

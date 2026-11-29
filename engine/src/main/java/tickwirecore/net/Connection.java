@@ -197,18 +197,26 @@ public final class Connection {
     }
 
     public void send(byte[] payload, boolean reliable) {
+        send(payload, reliable, reliable ? NetChannel.RELIABLE_EVENT : NetChannel.STATE);
+    }
+
+    public void send(byte[] payload, boolean reliable, NetChannel channel) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, reliable));
+        if (t != null) t.send(new Packet(Packet.DATA, 0, payload, reliable, channel));
+    }
+
+    public void sendUnreliable(byte[] payload, NetChannel channel) {
+        send(payload, false, channel);
     }
 
     public void sendVoice(byte[] payload) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(Packet.VOICE, 0, payload, false));
+        if (t != null) t.send(new Packet(Packet.VOICE, 0, payload, false, NetChannel.VOICE));
     }
 
     public void sendPacket(byte type, byte[] payload) {
         Transport t = transport;
-        if (t != null) t.send(new Packet(type, 0, payload, false));
+        if (t != null) t.send(new Packet(type, 0, payload, false, NetChannel.RELIABLE_EVENT));
     }
 
     public boolean isOpen() {

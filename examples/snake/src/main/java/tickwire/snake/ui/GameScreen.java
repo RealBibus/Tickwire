@@ -596,7 +596,7 @@ public final class GameScreen extends Screen {
                 .put("t", command.tick)
                 .put("s", String.format(java.util.Locale.ROOT, "%.3f", command.sub))
                 .put("n", command.seq)
-                .put("ts", stamp));
+                .put("ts", stamp), false, tickwirecore.net.NetChannel.COMMAND);
     }
 
     private void handleEvent(Snapshot.EventView e) {

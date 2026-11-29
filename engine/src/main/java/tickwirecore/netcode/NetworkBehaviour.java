@@ -31,6 +31,7 @@ public abstract class NetworkBehaviour {
     protected final <T> SyncVar<T> syncVar(String field, ValueCodec<T> codec, T initial) {
         if (field == null || field.isBlank()) throw new IllegalArgumentException("field name is required");
         SyncVar<T> var = new SyncVar<>(name + "." + field, codec, initial);
+        var.setIndex(syncVars.size());
         syncVars.add(var);
         return var;
     }

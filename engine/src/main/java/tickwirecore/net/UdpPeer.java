@@ -24,9 +24,13 @@ final class UdpPeer implements Transport {
     static final byte T_ACK = 16;
     static final byte T_DATA_UNREL_Z = 17;
     static final byte T_VOICE = 18;
+    static final byte T_STATE = 19;
+    static final byte T_STATE_Z = 20;
+    static final byte T_CMD = 21;
+    static final byte T_CMD_Z = 22;
 
     private static final int HEADER = 1 + 4 + 4;
-    private static final int FRAG_HEADER = 4 + 1 + 1;
+    private static final int FRAG_HEADER = 4 + 1 + 1 + 1; // id + frag + count + channel
     private static final int FLAG_Z = 0x80;
     private static final int COUNT_MASK = 0x7f;
 
@@ -146,25 +150,30 @@ final class UdpPeer implements Transport {
         if (!open) return;
         List<byte[]> datagrams = new ArrayList<>(1);
         synchronized (lock) {
-            if (packet.type == Packet.VOICE) {
+            if (packet.type == Packet.VOICE || packet.channel == NetChannel.VOICE) {
                 datagrams.add(build(T_VOICE, packet.payload));
-            } else if (packet.type == Packet.DATA) {
-                if (packet.reliable || packet.payload.length > 8000) {
-                    queueReliable(packet.payload);
-                } else {
-                    byte[] packed = config.compression() ? NetCodec.compress(packet.payload) : null;
-                    datagrams.add(packed != null
-                            ? build(T_DATA_UNREL_Z, packed)
-                            : build(T_DATA_UNREL, packet.payload));
-                }
-            } else {
+            } else if (packet.type == Packet.PING || packet.type == Packet.PONG) {
                 datagrams.add(build(packet.type == Packet.PING ? T_PING : T_PONG, packet.payload));
+            } else if (packet.reliable || packet.channel == NetChannel.RELIABLE_EVENT || packet.payload.length > 8000) {
+                queueReliable(packet.payload, packet.channel);
+            } else {
+                byte[] packed = config.compression() && packet.type != Packet.VOICE ? NetCodec.compress(packet.payload) : null;
+                byte type = packet.channel == NetChannel.COMMAND
+                        ? (packed != null ? T_CMD_Z : T_CMD)
+                        : packet.channel == NetChannel.STATE
+                        ? (packed != null ? T_STATE_Z : T_STATE)
+                        : (packed != null ? T_DATA_UNREL_Z : T_DATA_UNREL);
+                datagrams.add(build(type, packed != null ? packed : packet.payload));
             }
         }
         for (byte[] d : datagrams) sendDatagram(d);
     }
 
     private void queueReliable(byte[] payload) {
+        queueReliable(payload, NetChannel.RELIABLE_EVENT);
+    }
+
+    private void queueReliable(byte[] payload, NetChannel channel) {
         byte[] packed = config.compression() ? NetCodec.compress(payload) : null;
         boolean compressed = packed != null;
         byte[] body = compressed ? packed : payload;
@@ -194,7 +203,7 @@ final class UdpPeer implements Transport {
             byte[] f = o.fragments[i];
             ByteBuffer b = ByteBuffer.allocate(HEADER + FRAG_HEADER + f.length);
             b.put(T_DATA_REL).putInt(lastDelivered).putInt(ackBits);
-            b.putInt(o.id).put((byte) i).put((byte) count).put(f);
+            b.putInt(o.id).put((byte) i).put((byte) count).put((byte) NetChannel.RELIABLE_EVENT.id).put(f);
             sendDatagram(b.array());
         }
         o.lastSent = System.nanoTime();
@@ -253,6 +262,18 @@ final class UdpPeer implements Transport {
                 case T_DATA_UNREL_Z:
                     deliver.add(NetCodec.decompress(rest(b)));
                     break;
+                case T_STATE:
+                    control = new Packet(Packet.DATA, 0, rest(b), false, NetChannel.STATE);
+                    break;
+                case T_STATE_Z:
+                    control = new Packet(Packet.DATA, 0, NetCodec.decompress(rest(b)), false, NetChannel.STATE);
+                    break;
+                case T_CMD:
+                    control = new Packet(Packet.DATA, 0, rest(b), false, NetChannel.COMMAND);
+                    break;
+                case T_CMD_Z:
+                    control = new Packet(Packet.DATA, 0, NetCodec.decompress(rest(b)), false, NetChannel.COMMAND);
+                    break;
                 case T_PING:
                     control = new Packet(Packet.PING, 0, rest(b), false);
                     break;
@@ -260,7 +281,7 @@ final class UdpPeer implements Transport {
                     control = new Packet(Packet.PONG, 0, rest(b), false);
                     break;
                 case T_VOICE:
-                    control = new Packet(Packet.VOICE, 0, rest(b), false);
+                    control = new Packet(Packet.VOICE, 0, rest(b), false, NetChannel.VOICE);
                     break;
                 case T_ACK:
                     break;
@@ -271,7 +292,7 @@ final class UdpPeer implements Transport {
         for (byte[] payload : deliver) {
             if (payload == null) continue;
             Transport.Listener l = listener;
-            if (l != null) l.onPacket(new Packet(Packet.DATA, 0, payload, true));
+            if (l != null) l.onPacket(new Packet(Packet.DATA, 0, payload, true, NetChannel.RELIABLE_EVENT));
         }
         if (control != null) {
             Transport.Listener l = listener;
@@ -280,12 +301,17 @@ final class UdpPeer implements Transport {
     }
 
     private void receiveReliable(ByteBuffer b, List<byte[]> deliver) {
-        if (b.remaining() < FRAG_HEADER) return;
+        if (b.remaining() < 6) return; // old frag header minimum
         int id = b.getInt();
         int frag = b.get() & 0xff;
         int rawCount = b.get() & 0xff;
         boolean compressed = (rawCount & FLAG_Z) != 0;
         int count = rawCount & COUNT_MASK;
+        if (b.remaining() > 0) {
+            // New format includes channel byte. We currently only use RELIABLE_EVENT; consume it.
+            // Legacy senders don't include it, but they also cannot be mixed with this version on same wire.
+            b.get();
+        }
         byte[] chunk = rest(b);
         if (id <= lastDelivered || count == 0 || frag >= count) return;
 

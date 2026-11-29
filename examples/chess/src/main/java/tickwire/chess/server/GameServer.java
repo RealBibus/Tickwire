@@ -71,8 +71,8 @@ public final class GameServer {
         this.defaultConfig = cfg == null ? new GameConfig() : cfg.copy();
         this.hostAddress = tickwirecore.net.NetInfo.primaryIp();
         this.matchMaker.addListener(matchListener);
-        this.netcode = new NetworkServer((connection, payload, reliable) -> {
-            if (connection != null && connection.isOpen()) connection.send(payload, reliable);
+        this.netcode = new NetworkServer((connection, payload, reliable, channel) -> {
+            if (connection != null && connection.isOpen()) connection.send(payload, reliable, channel);
         });
         this.net = new NetServer(port, this.defaultConfig.netConfig(true), new NetServer.Listener() {
             @Override
@@ -214,6 +214,10 @@ public final class GameServer {
     private void handle(Connection connection, List<Msg> frame) {
         Session session = byConnection.get(connection);
         for (Msg m : frame) {
+            if (m.is(tickwirecore.netcode.NetworkObject.SNAPSHOT_ACK)) {
+                netcode.handleSnapshotAck(connection, m);
+                continue;
+            }
             if (m.is(Net.HELLO)) {
                 session = hello(connection, session, m);
                 continue;
@@ -370,6 +374,7 @@ public final class GameServer {
     private void onDisconnect(Connection connection, String reason) {
         Session session = byConnection.remove(connection);
         if (session == null) return;
+        netcode.onDisconnect(connection);
         if (session.connection == connection) session.connection = null;
         Room room = session.room;
         if (room != null) {
@@ -419,8 +424,12 @@ public final class GameServer {
     }
 
     void sendTo(Collection<Connection> connections, byte[] payload, boolean reliable) {
+        sendTo(connections, payload, reliable, reliable ? tickwirecore.net.NetChannel.RELIABLE_EVENT : tickwirecore.net.NetChannel.STATE);
+    }
+
+    void sendTo(Collection<Connection> connections, byte[] payload, boolean reliable, tickwirecore.net.NetChannel channel) {
         for (Connection c : connections) {
-            if (c != null && c.isOpen()) c.send(payload, reliable);
+            if (c != null && c.isOpen()) c.send(payload, reliable, channel);
         }
     }
 

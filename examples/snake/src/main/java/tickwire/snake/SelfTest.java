@@ -867,8 +867,8 @@ public final class SelfTest {
         }
 
         void reliable(int id, byte[] payload) throws Exception {
-            java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(1 + 4 + 4 + 4 + 1 + 1 + payload.length);
-            b.put(T_DATA_REL).putInt(0).putInt(0).putInt(id).put((byte) 0).put((byte) 1).put(payload);
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(1 + 4 + 4 + 4 + 1 + 1 + 1 + payload.length);
+            b.put(T_DATA_REL).putInt(0).putInt(0).putInt(id).put((byte) 0).put((byte) 1).put((byte) 0).put(payload);
             byte[] data = b.array();
             socket.send(new DatagramPacket(data, data.length, host, port));
         }

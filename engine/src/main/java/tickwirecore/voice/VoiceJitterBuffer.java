@@ -19,13 +19,13 @@ import java.util.TreeMap;
 public final class VoiceJitterBuffer {
 
     /** A stream that has been silent for this long resets its playout clock. */
-    private static final long IDLE_RESET_NANOS = 300_000_000L;
-    /** Underruns in a row that trigger a re-buffer at a deeper target. */
+    private static final long IDLE_RESET_NANOS = 500_000_000L;
+    /** Consecutive conceals before the adaptive target grows. */
     private static final int REBUFFER_AFTER = 3;
     /** Stable time after which an adaptive target shrinks by one frame. */
-    private static final long SHRINK_AFTER_NANOS = 5_000_000_000L;
+    private static final long SHRINK_AFTER_NANOS = 8_000_000_000L;
     /** Frames kept above the target before the newest arrivals are dropped. */
-    private static final int HEADROOM = 2;
+    private static final int HEADROOM = 3;
 
     private final VoiceConfig config;
     private final TreeMap<Long, short[]> frames = new TreeMap<>();
@@ -36,6 +36,7 @@ public final class VoiceJitterBuffer {
     private long lastPushNanos;
     private long lastPollNanos;
     private boolean playing;
+    private boolean rebuffering;
     private int misses;
 
     private short[] lastFrame;
@@ -75,9 +76,14 @@ public final class VoiceJitterBuffer {
         }
         if (expected >= 0 && ext > expected) reordered++;
         int capacity = Math.min(config.jitterMaxFrames(), targetFrames + HEADROOM);
-        if (frames.size() >= capacity) {
+        while (frames.size() >= capacity) {
+            Long oldest = frames.firstKey();
+            if (oldest == null || ext <= oldest) {
+                dropped++;
+                return false;
+            }
+            frames.pollFirstEntry();
             dropped++;
-            return false;
         }
         frames.put(ext, pcm);
         lastPushNanos = nowNanos;
@@ -86,16 +92,23 @@ public final class VoiceJitterBuffer {
     }
 
     /**
-     * Mixes one frame. Returns {@code null} only while the stream is pre-filling or after it
-     * has gone idle; while audio is flowing it always returns a block (real or concealed).
+     * Mixes one frame. Returns {@code null} only before startup or after the stream has been
+     * idle long enough to reset; while flowing it always returns real or concealed audio so
+     * the mixer never inserts a timing hole.
      */
     public synchronized short[] poll(long nowNanos) {
+        if (lastPushNanos <= 0 || nowNanos - lastPushNanos > IDLE_RESET_NANOS) {
+            if (playing || frames.size() > 0) resetForIdle();
+            lastPollNanos = nowNanos;
+            return null;
+        }
         if (!playing) {
             if (frames.size() < targetFrames) {
                 lastPollNanos = nowNanos;
                 return null;
             }
             playing = true;
+            rebuffering = false;
             misses = 0;
         }
         if (expected >= 0) {
@@ -108,34 +121,38 @@ public final class VoiceJitterBuffer {
         }
         if (frames.isEmpty()) {
             lastPollNanos = nowNanos;
-            if (lastPushNanos <= 0 || nowNanos - lastPushNanos > IDLE_RESET_NANOS) {
-                playing = false;
-                return null;
-            }
             underruns++;
-            if (++misses >= REBUFFER_AFTER) {
+            misses++;
+            rebuffering = true;
+            if (misses >= REBUFFER_AFTER) {
                 misses = 0;
-                playing = false;
                 raiseTarget(nowNanos);
             }
             return conceal();
         }
+        if (rebuffering && frames.size() < Math.max(1, targetFrames - 1)) {
+            lastPollNanos = nowNanos;
+            return conceal();
+        }
+
         Map.Entry<Long, short[]> first = frames.firstEntry();
         long ext = first.getKey();
         if (expected >= 0 && ext > expected) {
-            // Play a concealment block for one missing slot so wall-clock timing is kept
-            // instead of skipping the whole gap at once.
             long missing = ext - expected;
-            if (missing > config.jitterMaxFrames()) expected = ext;
-            else expected++;
-            concealed++;
-            lastPollNanos = nowNanos;
-            return conceal();
+            if (missing > config.jitterMaxFrames()) {
+                expected = ext;
+            } else {
+                expected++;
+                concealed++;
+                lastPollNanos = nowNanos;
+                return conceal();
+            }
         }
         frames.pollFirstEntry();
         expected = ext + 1;
         played++;
         misses = 0;
+        rebuffering = false;
         lastFrame = first.getValue();
         concealGain = 1f;
         lastPollNanos = nowNanos;
@@ -145,13 +162,13 @@ public final class VoiceJitterBuffer {
     private short[] conceal() {
         int n = config.frameSamples();
         short[] out = new short[n];
-        if (lastFrame != null && concealGain > 0.05f) {
+        if (lastFrame != null && concealGain > 0.02f) {
             int m = Math.min(n, lastFrame.length);
             for (int i = 0; i < m; i++) {
                 out[i] = (short) (lastFrame[i] * concealGain);
             }
         }
-        concealGain *= 0.6f;
+        concealGain *= 0.82f;
         return out;
     }
 
@@ -231,11 +248,24 @@ public final class VoiceJitterBuffer {
         return underruns;
     }
 
+    private void resetForIdle() {
+        frames.clear();
+        lastExtended = -1;
+        expected = -1;
+        playing = false;
+        rebuffering = false;
+        misses = 0;
+        lastFrame = null;
+        concealGain = 1f;
+        targetFrames = config.jitterTargetFrames();
+    }
+
     public synchronized void reset() {
         frames.clear();
         lastExtended = -1;
         expected = -1;
         playing = false;
+        rebuffering = false;
         misses = 0;
         lastPushNanos = 0;
         lastPollNanos = 0;

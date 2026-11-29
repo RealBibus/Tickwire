@@ -1175,11 +1175,11 @@ public final class Room {
     }
 
     private void broadcastRoom(byte[] payload) {
-        server.sendTo(members(), payload, true);
+        server.sendTo(members(), payload, true, tickwirecore.net.NetChannel.RELIABLE_EVENT);
     }
 
     private void broadcastRoomUnreliable(byte[] payload) {
-        server.sendTo(members(), payload, false);
+        server.sendTo(members(), payload, false, tickwirecore.net.NetChannel.STATE);
     }
 
     void broadcastLobby() {

@@ -345,6 +345,11 @@ public final class App {
         if (c != null && c.isOpen()) c.send(m);
     }
 
+    public void send(Msg m, boolean reliable, tickwirecore.net.NetChannel channel) {
+        GameClient c = client;
+        if (c != null && c.isOpen()) c.send(m, reliable, channel);
+    }
+
     public void leaveToHome() {
         closeConnections();
         window.show(connectScreen());

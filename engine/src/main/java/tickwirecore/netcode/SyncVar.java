@@ -14,6 +14,7 @@ public final class SyncVar<T> {
     private T value;
     private boolean dirty = true;
     private Consumer<T> onChange;
+    private int index = -1;
 
     SyncVar(String path, ValueCodec<T> codec, T initial) {
         this.path = path;
@@ -21,6 +22,9 @@ public final class SyncVar<T> {
         this.value = initial;
         this.dirty = true;
     }
+
+    int index() { return index; }
+    void setIndex(int index) { this.index = index; }
 
     public String path() {
         return path;
@@ -51,6 +55,10 @@ public final class SyncVar<T> {
 
     String encode() {
         dirty = false;
+        return codec.write(value);
+    }
+
+    String peekEncoded() {
         return codec.write(value);
     }
 

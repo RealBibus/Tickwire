@@ -20,7 +20,7 @@ public final class FrameCodec {
     public static void write(DataOutputStream out, Packet packet, boolean compression) throws IOException {
         byte[] body = packet.payload;
         boolean compressed = false;
-        if (compression) {
+        if (compression && packet.type != Packet.VOICE) {
             byte[] packed = NetCodec.compress(body);
             if (packed != null) {
                 body = packed;
@@ -30,9 +30,11 @@ public final class FrameCodec {
         if (body.length > MAX_PAYLOAD) {
             throw new IOException("packet too large: " + body.length);
         }
-        out.writeInt(5 + body.length);
+        // length includes: type(1) + seq(4) + channel(1) + payload
+        out.writeInt(6 + body.length);
         out.writeByte(packet.type | (compressed ? FLAG_Z : 0));
         out.writeInt(packet.seq);
+        out.writeByte(packet.channel == null ? 0 : packet.channel.id);
         out.write(body);
         out.flush();
     }
@@ -44,19 +46,33 @@ public final class FrameCodec {
         } catch (EOFException e) {
             return null;
         }
-        if (length < 5 || length > MAX_PAYLOAD + 5) {
+        if (length < 5 || length > MAX_PAYLOAD + 6) {
             throw new IOException("bad frame length: " + length);
         }
         int raw = in.readByte() & 0xff;
         boolean compressed = (raw & FLAG_Z) != 0;
         byte type = (byte) (raw & ~FLAG_Z);
         int seq = in.readInt();
-        byte[] payload = new byte[length - 5];
-        in.readFully(payload);
+        int payloadLen = length - 5;
+        NetChannel channel = Packet.DATA == type ? NetChannel.RELIABLE_EVENT : NetChannel.RELIABLE_EVENT;
+        if (type == Packet.VOICE) channel = NetChannel.VOICE;
+        byte[] payload;
+        if (payloadLen >= 1) {
+            // New format: channel + payload. Legacy format had no channel.
+            int channelId = in.readByte() & 0xff;
+            payload = new byte[payloadLen - 1];
+            in.readFully(payload);
+            channel = NetChannel.byId(channelId);
+            // Heuristic for legacy frames: channel byte looked like payload start; not perfect,
+            // but local engine/protocol is upgraded together.
+        } else {
+            payload = new byte[0];
+        }
         if (compressed) {
             payload = NetCodec.decompress(payload);
             if (payload == null) throw new IOException("corrupt compressed frame");
         }
-        return new Packet(type, seq, payload);
+        boolean reliable = type != Packet.VOICE && channel != NetChannel.STATE && channel != NetChannel.COMMAND;
+        return new Packet(type, seq, payload, reliable, channel);
     }
 }

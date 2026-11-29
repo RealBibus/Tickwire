@@ -18,7 +18,7 @@ public final class VoiceConfig {
     private final VoiceMode mode;
 
     public VoiceConfig() {
-        this(16000f, 320, 20, 3, 8, true, false, 0.02f, 640, 60, 96 * 1024, VoiceMode.UDP);
+        this(16000f, 320, 20, 4, 12, true, false, 0.02f, 640, 60, 128 * 1024, VoiceMode.UDP);
     }
 
     public VoiceConfig(float sampleRate, int frameSamples, int frameMs, int jitterTargetFrames,
