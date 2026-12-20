@@ -1,5 +1,9 @@
 # Tickwire
 
+[![GitHub](https://img.shields.io/badge/GitHub-RealBibus%2FTickwire-181717?logo=github)](https://github.com/RealBibus/Tickwire)
+[![Maintained](https://img.shields.io/badge/Maintained-bug%20fixes%20%26%20critical%20patches-yellow)](https://github.com/RealBibus/Tickwire)
+[![Java 25](https://img.shields.io/badge/Java-25-f89820?logo=openjdk&logoColor=white)](https://adoptium.net/)
+
 Two complete multiplayer games on one small, dependency-free Java engine.
 
 **Snake** is real-time: a tick loop, client-side prediction, rollback and reconciliation, subtick
@@ -198,3 +202,7 @@ can be tested under bad conditions.
 ## License
 
 No license file is included in this repository. Add one before distributing the code or the JARs.
+
+---
+
+Maintained - bug fixes and critical patches only.
