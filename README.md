@@ -201,7 +201,7 @@ can be tested under bad conditions.
 
 ## License
 
-No license file is included in this repository. Add one before distributing the code or the JARs.
+Licensed under the [RealBibus Source-Available License 1.0](LICENSE). Non-commercial use requires attribution to RealBibus. Commercial use requires prior written agreement and a revenue share of 2–5%.
 
 ---
 
